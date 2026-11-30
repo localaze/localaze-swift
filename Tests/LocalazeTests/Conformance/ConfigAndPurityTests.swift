@@ -16,7 +16,7 @@ final class ConfigTests: XCTestCase {
         // An app constructing the SDK with only a key must behave sensibly.
         let config = LocalazeConfig(apiKey: "k")
 
-        XCTAssertEqual(config.baseUrl, "https://localize.sharpy.dev")
+        XCTAssertEqual(config.baseUrl, "https://localaze.com")
         XCTAssertEqual(config.policy, .minorAndPatch)
         XCTAssertEqual(config.timeout, 10)
         XCTAssertFalse(config.applyImmediately)

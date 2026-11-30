@@ -36,7 +36,7 @@ public struct LocalazeConfig: Sendable {
 
     public init(
         apiKey: String,
-        baseUrl: String = "https://localize.sharpy.dev",
+        baseUrl: String = "https://localaze.com",
         policy: LocalazeUpdatePolicy = .minorAndPatch,
         timeout: TimeInterval = 10,
         applyImmediately: Bool = false,

@@ -50,7 +50,7 @@ enum ReadmeSnippets {
         // #region config
         LocalazeConfig(
             apiKey: key,                            // carries the project and the environment
-            baseUrl: "https://localize.sharpy.dev",
+            baseUrl: "https://localaze.com",
             policy: .minorAndPatch,
             timeout: 10,
             applyImmediately: false,

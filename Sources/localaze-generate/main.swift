@@ -22,7 +22,7 @@ Options:
   --key          Integration key. Carries the project and the environment.
   --version      Release to generate from. A build should pin it.
                  Omitted means the environment's live release.
-  --base-url     Default https://localize.sharpy.dev
+  --base-url     Default https://localaze.com
   --out          Generated file. Default Localaze.g.swift
   --assets       Catalog directory. Default localaze, the folder LocalazeFileStorage reads
   --allow-gaps   Generate even when a translation is missing.
@@ -215,7 +215,7 @@ func run(_ arguments: [String]) async -> Int32 {
     let inputs = offline
         ? readOffline(value("manifest")!, value("catalogs")!)
         : await fetch(key: value("key")!, version: value("version"),
-                      baseUrl: value("base-url") ?? "https://localize.sharpy.dev",
+                      baseUrl: value("base-url") ?? "https://localaze.com",
                       allowGaps: allowGaps)
     guard inputs.problems.isEmpty, let manifest = inputs.manifest else {
         return fail(inputs.problems.isEmpty ? ["No manifest was read."] : inputs.problems)

@@ -1,6 +1,6 @@
 # Localaze for Swift
 
-Typed translations for iOS and macOS apps, generated from a [Localaze](https://localize.sharpy.dev) release and updated over the air.
+Typed translations for iOS and macOS apps, generated from a [Localaze](https://localaze.com) release and updated over the air.
 
 [![CI](https://github.com/localaze/localaze-swift/actions/workflows/ci.yml/badge.svg)](https://github.com/localaze/localaze-swift/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/github/v/tag/localaze/localaze-swift?label=version&sort=semver)](https://github.com/localaze/localaze-swift/tags)
@@ -153,7 +153,7 @@ Every option has a default except the key:
 ```swift
 LocalazeConfig(
     apiKey: key,                            // carries the project and the environment
-    baseUrl: "https://localize.sharpy.dev",
+    baseUrl: "https://localaze.com",
     policy: .minorAndPatch,
     timeout: 10,
     applyImmediately: false,
@@ -167,7 +167,7 @@ LocalazeConfig(
 | Option | Default | What it does |
 |---|---|---|
 | `apiKey` | required | An integration key. It carries the project and the environment, so a staging build cannot read production |
-| `baseUrl` | `https://localize.sharpy.dev` | Your Localaze server, if you run your own |
+| `baseUrl` | `https://localaze.com` | Your Localaze server, if you run your own |
 | `policy` | `.minorAndPatch` | Which releases an update may apply |
 | `timeout` | 10 seconds | Per request |
 | `applyImmediately` | `false` | Apply a fetched catalog at once rather than on `applyPending()` or the next launch |
