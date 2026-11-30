@@ -32,6 +32,17 @@ swift test
 
 12 tests drive `DemoModel` against a fake transport — no network, so they run in CI. They cover the generated accessors, locale switching, and every acceptance and refusal the Server section can set up.
 
+## On a simulator
+
+```
+brew install xcodegen      # once
+scripts/e2e-ios.sh         # the booted iOS simulator, or an iPhone it boots
+```
+
+`UITests/` drives the app itself on iOS, through its own URLSession transport, against the stub server, which the script starts. One run covers what a person would try: switch to Russian, take the `patch` and watch the wording change, then offer `retyped`, `major` and `down` and see each refused or failed while the screen keeps rendering. It also checks the Russian plural on the device.
+
+XCUITest needs an app target, which a package cannot describe, so `project.yml` builds the same sources as an iOS app beside a UI-test target. XcodeGen generates `LocalazeDemo.xcodeproj` from it; the project is not checked in.
+
 ## Why it is a package, not an .xcodeproj
 
 So `swift build` and `swift test` work from a terminal and in CI. Xcode opens `Package.swift` and runs it as an app just the same, and macOS sits alongside iOS in the platforms list so the whole thing compiles on a build machine — which is what let this app be verified rather than only written.

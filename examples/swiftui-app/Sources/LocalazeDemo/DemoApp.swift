@@ -99,7 +99,9 @@ struct DemoView: View {
                     Text(scenario.rawValue).tag(scenario)
                 }
             }
+            .accessibilityIdentifier("scenario")
             Text(model.scenario.explanation)
+                .accessibilityIdentifier("scenario.explanation")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         } header: {
@@ -144,6 +146,7 @@ struct DemoView: View {
                 }
             }
             .disabled(model.busy)
+            .accessibilityIdentifier("checkForUpdate")
 
             Button("Apply pending") { _ = model.applyPending() }
 
@@ -208,6 +211,8 @@ struct DemoView: View {
                 .font(.system(.caption2, design: .monospaced))
                 .foregroundStyle(.secondary)
             Text(rendered).font(.body)
+                // Read by UITests, which drive this app on a simulator.
+                .accessibilityIdentifier("rendered.\(call.prefix { $0 != "(" })")
         }
     }
 }
@@ -218,6 +223,7 @@ struct StatusRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Label(headline, systemImage: icon).foregroundStyle(colour)
+                .accessibilityIdentifier("status")
             if let detail = status.detail {
                 Text(detail).font(.caption).foregroundStyle(.secondary)
             }
