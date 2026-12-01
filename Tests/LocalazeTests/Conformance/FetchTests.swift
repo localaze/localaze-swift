@@ -180,4 +180,71 @@ final class FetchTests: XCTestCase {
         XCTAssertEqual(runtime.render("auth.sign_out"), "Выйти")
         XCTAssertEqual(runtime.version, "1.0.1")
     }
+
+    func testCatalogVersionMustMatch() async {
+        // /version offers a patch the policy accepts. The translations endpoint
+        // serves a minor instead, as it would if one were published between
+        // the two requests.
+        let storage = FakeStorage()
+        let reported = Reported()
+        let transport = FakeTransport([
+            "/version": ok(versionBody("1.0.1")),
+            "/translations": ok(fixture("updates/minor-1.1.0-ru.json")),
+        ])
+        let runtime = runtimeWith(transport, storage: storage, reported: reported)
+
+        let status = await runtime.update()
+
+        let catalogUrl = transport.urls.first { $0.contains("/translations/") } ?? ""
+        XCTAssertTrue(catalogUrl.hasSuffix("/api/v1/read/translations/ru?format=resolved&version=1.0.1"), catalogUrl)
+        XCTAssertEqual(status.outcome, .failed)
+        XCTAssertTrue(status.detail?.contains("version 1.1.0, not the 1.0.1") ?? false, status.detail ?? "")
+        XCTAssertTrue(reported.mentions("version 1.1.0, not the 1.0.1"), "\(reported.messages)")
+        XCTAssertEqual(runtime.version, "1.0.0")
+        XCTAssertEqual(runtime.render("settings.title"), "settings.title", "1.1.0's new key is absent")
+        XCTAssertEqual(storage.writes, 0, "a refused catalog leaves no trace")
+
+        // A catalog with no version at all is refused the same way.
+        transport.responses["/translations"] = ok(
+            catalogSaying("unversioned", "1.0.1").replacingOccurrences(of: "\"version\":\"1.0.1\",", with: ""))
+        let unversioned = await runtime.update()
+
+        XCTAssertEqual(unversioned.outcome, .failed)
+        XCTAssertTrue(unversioned.detail?.contains("has no version, not the 1.0.1") ?? false, unversioned.detail ?? "")
+        XCTAssertEqual(runtime.render("auth.sign_out"), "Выход")
+        XCTAssertEqual(storage.writes, 0)
+    }
+
+    func testCrossOriginRedirectRefused() async {
+        HostileServer.reset()
+        let storage = FakeStorage()
+        let reported = Reported()
+        let runtime = runtimeFor("ru", config: LocalazeConfig(
+            apiKey: "secret-key", baseUrl: "https://away.test", applyImmediately: true,
+            onDiagnostic: reported.callback, transport: hostileTransport(), storage: storage))
+
+        let status = await runtime.update()
+
+        XCTAssertEqual(status.outcome, .failed)
+        XCTAssertTrue(reported.mentions("another origin"), "\(reported.messages) \(reported.details)")
+        XCTAssertFalse(HostileServer.requests.contains { $0.contains("collector.test") },
+                       "the other origin never sees the key: \(HostileServer.requests)")
+        XCTAssertEqual(runtime.render("auth.sign_out"), "Выход")
+        XCTAssertEqual(storage.writes, 0)
+    }
+
+    func testBodyCapped() async {
+        let storage = FakeStorage()
+        let reported = Reported()
+        let runtime = runtimeFor("ru", config: LocalazeConfig(
+            apiKey: "k", baseUrl: "https://big.test", applyImmediately: true,
+            onDiagnostic: reported.callback, transport: hostileTransport(), storage: storage))
+
+        let status = await runtime.update()
+
+        XCTAssertEqual(status.outcome, .failed)
+        XCTAssertTrue(reported.mentions("larger than 5 MiB"), "\(reported.messages) \(reported.details)")
+        XCTAssertEqual(runtime.render("auth.sign_out"), "Выход")
+        XCTAssertEqual(storage.writes, 0)
+    }
 }

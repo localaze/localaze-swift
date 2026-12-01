@@ -59,9 +59,9 @@ localaze-swift/
 └── Tests/
     ├── LocalazeTests/
     │   ├── Conformance/                 one file per group in contract/conformance.json
-    │   ├── Hardening/                   the security scan's cases, and the transport against a URLProtocol stub
-    │   └── Fakes/                       FakeTransport, FakeStorage
-    ├── LocalazeGeneratorTests/          the generator group, and the command as a process
+    │   ├── Hardening/                   the transport's own details, and what the contract does not cover
+    │   └── Fakes/                       FakeTransport, FakeStorage, HostileServer (a URLProtocol stub)
+    ├── LocalazeGeneratorTests/          the generator group, and the command as a process against a local read API
     └── LocalazeGoldenTests/             Localaze.g.swift, the golden, compiled and rendered
 ```
 

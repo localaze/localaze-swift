@@ -75,6 +75,51 @@ final class ConfigTests: XCTestCase {
         XCTAssertTrue(url.hasPrefix("https://staging.localaze.internal"), url)
     }
 
+    func testHttpsRequired() async {
+        let reported = Reported()
+        let transport = FakeTransport([
+            "/version": ok(versionBody("1.0.1")),
+            "/translations": ok(fixture("updates/patch-1.0.1-ru.json")),
+        ])
+        let runtime = runtimeFor("ru", config: LocalazeConfig(
+            apiKey: "secret-key", baseUrl: "http://example.com", applyImmediately: true,
+            onDiagnostic: reported.callback, transport: transport))
+
+        // Reported when constructed, before anything is asked of it.
+        XCTAssertTrue(reported.mentions("\"http://example.com\" must use https"), "\(reported.messages)")
+
+        for status in [await runtime.update(), await runtime.update(), await runtime.update(pinnedVersion: "1.0.1")] {
+            XCTAssertEqual(status.outcome, .failed)
+            XCTAssertTrue(status.detail?.contains("http://example.com") ?? false, status.detail ?? "")
+        }
+        XCTAssertTrue(transport.urls.isEmpty, "the key is never sent: \(transport.urls)")
+        XCTAssertEqual(runtime.render("auth.sign_out"), "Выход")
+
+        for local in [
+            "http://localhost:8787", "http://127.0.0.1", "http://[::1]", "http://10.0.2.2:8787",
+            "http://LOCALHOST", "HTTP://[::1]:8080",
+        ] {
+            let accepted = Reported()
+            let localTransport = FakeTransport([
+                "/version": ok(versionBody("1.0.1")),
+                "/translations": ok(fixture("updates/patch-1.0.1-ru.json")),
+            ])
+            let stub = runtimeFor("ru", config: LocalazeConfig(
+                apiKey: "k", baseUrl: local, applyImmediately: true,
+                onDiagnostic: accepted.callback, transport: localTransport))
+            let status = await stub.update()
+            XCTAssertEqual(status.outcome, .applied, local)
+            XCTAssertFalse(accepted.mentions("https"), "\(local): \(accepted.messages)")
+        }
+
+        for refused in [
+            "http://10.0.2.3", "http://localhost.example.com", "http://127.0.0.2", "ftp://localaze.com",
+            "localaze.com", "", "https://", "not a url",
+        ] {
+            XCTAssertNotNil(LocalazeBaseUrl.problem(refused), refused)
+        }
+    }
+
     func testNoStorageIsTheDocumentedDefault() async {
         let storage = LocalazeNoStorage()
 

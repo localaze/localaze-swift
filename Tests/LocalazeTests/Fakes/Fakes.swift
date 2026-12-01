@@ -68,12 +68,18 @@ final class FakeStorage: LocalazeStorage, @unchecked Sendable {
 final class Reported: @unchecked Sendable {
     private(set) var messages: [String] = []
 
+    /// The second argument, where a transport's own error goes.
+    private(set) var details: [String] = []
+
     var callback: LocalazeDiagnostic {
-        { [weak self] message, _ in self?.messages.append(message) }
+        { [weak self] message, detail in
+            self?.messages.append(message)
+            if let detail { self?.details.append(detail) }
+        }
     }
 
     func mentions(_ fragment: String) -> Bool {
-        messages.contains { $0.contains(fragment) }
+        messages.contains { $0.contains(fragment) } || details.contains { $0.contains(fragment) }
     }
 
     var isEmpty: Bool { messages.isEmpty }
