@@ -127,7 +127,10 @@ private func isAsciiAlphanumeric(_ scalar: Unicode.Scalar) -> Bool {
 }
 
 /// The platform's own pattern for a language tag, from the backend's
-/// `LanguageRequest`: `^[a-z]{2}(-[A-Za-z0-9]{2,8})*$`.
+/// `LanguageRequest`, as a problem names it. `isLanguageTag` checks it.
+let languagePattern = "^[a-z]{2}(-[A-Za-z0-9]{2,8})*$"
+
+/// Whether `value` matches `languagePattern`.
 ///
 /// A language becomes a file name under `--assets` and part of an identifier,
 /// so a code from a hostile or intercepted server such as `../../Package`
@@ -204,7 +207,8 @@ public func plan(manifest: String, catalogs: [String: String], allowGaps: Bool =
     }
 
     for language in languages where !isLanguageTag(language) {
-        problems.append("Language \"\(language)\" is not a language tag such as az or pt-BR. "
+        problems.append("Language \"\(language)\" does not match \(languagePattern), "
+            + "the platform's pattern for a language tag such as az or pt-BR. "
             + "It would be written as a file name, so nothing is generated.")
     }
     // Generated code falls back to the source language's compiled-in catalog,

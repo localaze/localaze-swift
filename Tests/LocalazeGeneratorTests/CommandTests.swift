@@ -108,13 +108,25 @@ final class CommandTests: XCTestCase {
          "--assets", directory.appendingPathComponent("Localaze").path]
     }
 
-    func testTheKeyComesFromLocalazeKey() throws {
-        // Unreachable on purpose: getting as far as the network proves the key
-        // was accepted from the environment.
-        let result = try generate(["--base-url", "http://127.0.0.1:9"] + outputs,
-                                  environment: ["LOCALAZE_KEY": "k"])
-        XCTAssertEqual(result.status, 1)
-        XCTAssertTrue(result.stderr.contains("Could not reach http://127.0.0.1:9"), result.stderr)
+    func testKeyFromEnv() throws {
+        let server = try ReadApiServer(goodKey: "env-key")
+        defer { server.stop() }
+        let base = "http://127.0.0.1:\(server.port)"
+
+        let fromEnvironment = try generate(["--base-url", base] + outputs, environment: ["LOCALAZE_KEY": "env-key"])
+        XCTAssertEqual(fromEnvironment.status, 0, fromEnvironment.stderr)
+        XCTAssertFalse(server.requests.isEmpty)
+        XCTAssertTrue(server.requests.allSatisfy { $0.key == "env-key" }, "\(server.requests)")
+        XCTAssertEqual(
+            try String(contentsOf: directory.appendingPathComponent("Localaze.g.swift"), encoding: .utf8),
+            try String(contentsOf: goldenPath, encoding: .utf8))
+
+        let before = server.requests.count
+        let both = try generate(["--key", "option-key", "--base-url", base] + outputs,
+                                environment: ["LOCALAZE_KEY": "env-key"])
+        XCTAssertEqual(both.status, 1)
+        XCTAssertTrue(both.stderr.contains("returned 401"), both.stderr)
+        XCTAssertEqual(server.requests.dropFirst(before).map(\.key), ["option-key"])
     }
 
     func testWithNeitherKeyItIsAUsageError() throws {
@@ -123,11 +135,50 @@ final class CommandTests: XCTestCase {
         XCTAssertTrue(result.stderr.contains("LOCALAZE_KEY or --key is required"), result.stderr)
     }
 
-    func testAnHttpBaseUrlIsRefusedBeforeAnyRequest() throws {
-        let result = try generate(["--key", "k", "--base-url", "http://localaze.example"] + outputs)
+    func testHttpBaseUrlRefused() throws {
+        let result = try generate(["--key", "k", "--base-url", "http://example.com"] + outputs)
         XCTAssertEqual(result.status, 1)
-        XCTAssertTrue(result.stderr.contains("must use https"), result.stderr)
+        XCTAssertTrue(result.stderr.contains("\"http://example.com\" must use https"), result.stderr)
         XCTAssertFalse(result.stderr.contains("Could not reach"), result.stderr)
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("Localaze.g.swift").path))
+
+        // A local host is accepted: nothing listens on port 9, so it gets as
+        // far as trying to connect.
+        let local = try generate(["--key", "k", "--base-url", "http://localhost:9"] + outputs)
+        XCTAssertEqual(local.status, 1)
+        XCTAssertFalse(local.stderr.contains("must use https"), local.stderr)
+        XCTAssertTrue(local.stderr.contains("Could not reach http://localhost:9"), local.stderr)
+    }
+
+    func testPathTraversal() throws {
+        // A manifest naming "../../package", with a catalog where that name
+        // resolves from the catalogs directory.
+        let manager = FileManager.default
+        let catalogs = directory.appendingPathComponent("in/a/catalogs")
+        try manager.createDirectory(at: catalogs, withIntermediateDirectories: true)
+        for language in ["az", "ru"] {
+            try manager.copyItem(at: fixtures.appendingPathComponent("catalogs/\(language).json"),
+                                 to: catalogs.appendingPathComponent("\(language).json"))
+        }
+        try manager.copyItem(at: fixtures.appendingPathComponent("catalogs/ru.json"),
+                             to: directory.appendingPathComponent("in/package.json"))
+        let manifest = directory.appendingPathComponent("in/manifest.json")
+        try fixture("manifest.json")
+            .replacingOccurrences(of: #""languages": ["az", "ru"]"#, with: #""languages": ["az", "ru", "../../package"]"#)
+            .write(to: manifest, atomically: true, encoding: .utf8)
+        XCTAssertTrue(try String(contentsOf: manifest, encoding: .utf8).contains("../../package"),
+                      "the fixture's languages line moved")
+        let before = try listing()
+
+        let result = try generate(["--manifest", manifest.path, "--catalogs", catalogs.path] + outputs)
+
+        XCTAssertEqual(result.status, 1)
+        XCTAssertTrue(result.stderr.contains("Language \"../../package\""), result.stderr)
+        XCTAssertEqual(try listing(), before, "nothing written anywhere")
+    }
+
+    private func listing() throws -> [String] {
+        let enumerator = FileManager.default.enumerator(atPath: directory.path)
+        return (enumerator?.allObjects as? [String] ?? []).sorted()
     }
 }

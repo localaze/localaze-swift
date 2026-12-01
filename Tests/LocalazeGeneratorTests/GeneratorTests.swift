@@ -229,10 +229,23 @@ final class GeneratorTests: XCTestCase {
         let result = planFixture(manifest: manifest, catalogs: given)
         XCTAssertNil(result.plan)
         XCTAssertEqual(result.problems.count, 1, "\(result.problems)")
-        XCTAssertTrue(result.problems[0].hasPrefix("Language \"../../Package\" is not a language tag"), result.problems[0])
+        XCTAssertTrue(result.problems[0].hasPrefix("Language \"../../Package\" does not match"), result.problems[0])
     }
 
-    func testLanguagesFollowThePlatformPattern() {
+    func testBadLanguage() {
+        for bad in ["pt_BR", "EN"] {
+            var manifest = json(fixture("manifest.json"))
+            manifest["languages"] = ["az", "ru", bad]
+            var given = catalogs()
+            given[bad] = fixture("catalogs/ru.json")
+            let result = planFixture(manifest: manifest, catalogs: given)
+            XCTAssertNil(result.plan)
+            XCTAssertEqual(result.problems.count, 1, "\(result.problems)")
+            XCTAssertTrue(
+                result.problems[0].hasPrefix("Language \"\(bad)\" does not match ^[a-z]{2}(-[A-Za-z0-9]{2,8})*$"),
+                result.problems[0])
+        }
+
         for good in ["az", "ru", "pt-BR", "zh-Hant-TW", "sr-Latn"] {
             XCTAssertTrue(isLanguageTag(good), good)
         }
@@ -242,7 +255,7 @@ final class GeneratorTests: XCTestCase {
         }
     }
 
-    func testASourceLanguageOutsideTheLanguagesFails() {
+    func testSourceLanguageMissing() {
         var manifest = json(fixture("manifest.json"))
         manifest["sourceLanguage"] = "en"
         let result = planFixture(manifest: manifest)
@@ -264,7 +277,7 @@ final class GeneratorTests: XCTestCase {
         XCTAssertEqual(resolverName("a$b-c\"d"), "_pluralAbCd")
     }
 
-    func testInvisibleCharactersAreEscapedInLiteralsAndDroppedFromComments() throws {
+    func testBidiEscaped() throws {
         let hidden = "x\u{202E}y\u{2066}z\u{200B}w\u{200F}"
         XCTAssertEqual(literal(hidden), "\"x\\u{202e}y\\u{2066}z\\u{200b}w\\u{200f}\"")
         XCTAssertEqual(comment(hidden), "xyzw")
