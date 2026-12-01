@@ -10,6 +10,8 @@ Start the stub server first:
 cd ../../contract/stub-server && dart run serve.dart
 ```
 
+It listens on loopback only, which the Mac and the iOS simulator both reach as `localhost`.
+
 Then, on macOS:
 
 ```
@@ -18,11 +20,7 @@ swift run LocalazeDemo
 
 For iOS, open `Package.swift` in Xcode and run on a simulator or a device.
 
-A device on the same network cannot reach `localhost`. Pass the machine's address:
-
-```
-LOCALAZE_BASE_URL=http://192.168.1.20:8787 swift run LocalazeDemo
-```
+A physical device cannot reach the Mac's `localhost`, and the SDK sends the key over plain `http` only to `localhost`, `127.0.0.1`, `::1` and `10.0.2.2`. A device therefore needs the stub behind `https`: start it with `--host 0.0.0.0` (or `LOCALAZE_STUB_HOST=0.0.0.0`) behind a TLS proxy or tunnel, and pass that address as `LOCALAZE_BASE_URL`.
 
 ## Tests
 
