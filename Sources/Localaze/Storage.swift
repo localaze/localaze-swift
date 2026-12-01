@@ -44,7 +44,9 @@ public protocol LocalazeStorage: Sendable {
 /// was served after switching to another. Entries written before this existed
 /// are simply never read again.
 func localazeCacheKey(_ config: LocalazeConfig, _ language: String) -> String {
-    let digest = SHA256.hash(data: Data((config.baseUrl + "\n" + config.apiKey).utf8))
+    var baseUrl = Substring(config.baseUrl)
+    while baseUrl.hasSuffix("/") { baseUrl = baseUrl.dropLast() }
+    let digest = SHA256.hash(data: Data((baseUrl + "\n" + config.apiKey).utf8))
     let hex = digest.prefix(8).map { String(format: "%02x", $0) }.joined()
     return "\(hex)-\(language)"
 }
