@@ -122,4 +122,12 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(result.status, 64)
         XCTAssertTrue(result.stderr.contains("LOCALAZE_KEY or --key is required"), result.stderr)
     }
+
+    func testAnHttpBaseUrlIsRefusedBeforeAnyRequest() throws {
+        let result = try generate(["--key", "k", "--base-url", "http://localaze.example"] + outputs)
+        XCTAssertEqual(result.status, 1)
+        XCTAssertTrue(result.stderr.contains("must use https"), result.stderr)
+        XCTAssertFalse(result.stderr.contains("Could not reach"), result.stderr)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("Localaze.g.swift").path))
+    }
 }

@@ -25,7 +25,8 @@ Options:
                  when both are set.
   --version      Release to generate from. A build should pin it.
                  Omitted means the environment's live release.
-  --base-url     Default https://localaze.com
+  --base-url     Default https://localaze.com. Must be https, except for
+                 localhost, 127.0.0.1, ::1 and 10.0.2.2.
   --out          Generated file. Default Localaze.g.swift
   --assets       Catalog directory. Default localaze, the folder LocalazeFileStorage reads
   --allow-gaps   Generate even when a translation is missing.
@@ -218,10 +219,14 @@ func run(_ arguments: [String]) async -> Int32 {
     }
 
     let allowGaps = options["allow-gaps"] != nil
+    let baseUrl = value("base-url") ?? "https://localaze.com"
+    if !offline, let problem = baseUrlProblem(baseUrl) {
+        return fail(["--base-url: \(problem)."])
+    }
     let inputs = offline
         ? readOffline(value("manifest")!, value("catalogs")!)
         : await fetch(key: key!, version: value("version"),
-                      baseUrl: value("base-url") ?? "https://localaze.com",
+                      baseUrl: baseUrl,
                       allowGaps: allowGaps)
     guard inputs.problems.isEmpty, let manifest = inputs.manifest else {
         return fail(inputs.problems.isEmpty ? ["No manifest was read."] : inputs.problems)

@@ -293,4 +293,14 @@ final class GeneratorTests: XCTestCase {
         XCTAssertNil(resolveKey(option: nil, environment: ""))
         XCTAssertNil(resolveKey(option: nil, environment: nil))
     }
+
+    func testTheBaseUrlRuleMatchesTheRuntimes() {
+        for good in ["https://localaze.com", "http://localhost:8787", "http://127.0.0.1:9",
+                     "http://[::1]", "http://10.0.2.2:8787"] {
+            XCTAssertNil(baseUrlProblem(good), good)
+        }
+        for bad in ["http://localaze.com", "http://10.0.2.3", "ftp://localaze.com", "localaze.com", ""] {
+            XCTAssertNotNil(baseUrlProblem(bad), bad)
+        }
+    }
 }

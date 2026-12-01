@@ -73,6 +73,12 @@ final class Updater {
                 .refusedByPolicy, detail: "policy none makes no request"))
         }
 
+        // A configuration error, not a network one: the key is never sent to
+        // a URL that would expose it.
+        if let problem = LocalazeBaseUrl.problem(config.baseUrl) {
+            return (nil, failed(problem))
+        }
+
         // Spelled out rather than `pinnedVersion ?? (await …)`: `??` takes an
         // autoclosure, which cannot be async. A pin also answers the version
         // question outright, so the endpoint is not called at all.
@@ -171,6 +177,10 @@ final class Updater {
         guard let transport else {
             diagnostics.report(
                 "No transport configured; use LocalazeUrlSessionTransport or supply one")
+            return nil
+        }
+        if let problem = LocalazeBaseUrl.problem(config.baseUrl) {
+            diagnostics.report(problem)
             return nil
         }
 

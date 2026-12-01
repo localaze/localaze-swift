@@ -143,6 +143,26 @@ public func isLanguageTag(_ value: String) -> Bool {
     }
 }
 
+/// Nil when `baseUrl` may be used, otherwise why not: `https`, or plain
+/// `http` only for `localhost`, `127.0.0.1`, `::1` and `10.0.2.2`. The same
+/// rule as the runtime's, so the key is never sent where it could be read.
+public func baseUrlProblem(_ baseUrl: String) -> String? {
+    guard let components = URLComponents(string: baseUrl) else {
+        return "\"\(baseUrl)\" is not a URL"
+    }
+    let scheme = components.scheme?.lowercased()
+    var host = components.host?.lowercased() ?? ""
+    if host.hasPrefix("["), host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
+    guard !host.isEmpty, scheme == "https" || scheme == "http" else {
+        return "\"\(baseUrl)\" is not an http or https URL"
+    }
+    if scheme == "http" && !["localhost", "127.0.0.1", "::1", "10.0.2.2"].contains(host) {
+        return "\"\(baseUrl)\" must use https; plain http is allowed only for "
+            + "localhost, 127.0.0.1, ::1 and 10.0.2.2"
+    }
+    return nil
+}
+
 /// The integration key: `--key` when given, otherwise `LOCALAZE_KEY`. The
 /// environment is the better home, since an argument shows in `ps` and in
 /// shell history, but an explicit option still wins so a one-off run can
