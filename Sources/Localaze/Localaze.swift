@@ -57,6 +57,13 @@ public final class LocalazeRuntime: @unchecked Sendable {
             diagnostics.report("The compiled-in \(locale) catalog could not be read")
         }
 
+        // Said once here, where the app is being set up, rather than first at
+        // the next fetch. Every fetch still refuses it, naming the URL, and no
+        // request is made with the key.
+        if let problem = LocalazeBaseUrl.problem(config.baseUrl) {
+            diagnostics.report(problem)
+        }
+
         self.store = CatalogStore(
             language: locale,
             compiledIn: parsed ?? .empty,
