@@ -111,19 +111,102 @@ func readOffline(_ manifestPath: String, _ catalogsPath: String) -> Inputs {
     return inputs
 }
 
+/// 5 MiB, the same cap as the runtime's transport.
+let maxBodyBytes = 5 * 1024 * 1024
+
+/// Scheme, host and effective port: what decides whether a redirect may be
+/// followed.
+func requestOrigin(of url: URL) -> String {
+    let scheme = url.scheme?.lowercased() ?? ""
+    let port = url.port ?? (scheme == "https" ? 443 : scheme == "http" ? 80 : -1)
+    return "\(scheme)://\(url.host?.lowercased() ?? ""):\(port)"
+}
+
+/// One request, bounded as the runtime's are: the timeout covers the whole
+/// request, the body is capped, and a redirect is followed only to the same
+/// origin, because `URLSession` would otherwise resend the key to any host a
+/// redirect names. The same shape as `BoundedRequest` in the runtime, which is
+/// a separate module.
+final class BoundedFetch: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let origin: String
+    private var response: HTTPURLResponse?
+    private var body = Data()
+    private var failure: String?
+    private var continuation: CheckedContinuation<(HTTPURLResponse?, Data, String?), Never>?
+
+    init(origin: String) { self.origin = origin }
+
+    func run(_ request: URLRequest, timeout: TimeInterval) async -> (HTTPURLResponse?, Data, String?) {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = timeout
+        configuration.timeoutIntervalForResource = timeout
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 1
+        let session = URLSession(configuration: configuration, delegate: self, delegateQueue: queue)
+        let result = await withCheckedContinuation { continuation in
+            queue.addOperation {
+                self.continuation = continuation
+                session.dataTask(with: request).resume()
+            }
+        }
+        session.finishTasksAndInvalidate()
+        return result
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        guard let next = request.url, requestOrigin(of: next) == origin else {
+            let elsewhere = request.url.map(requestOrigin(of:)) ?? "nowhere"
+            failure = "refused a redirect from \(origin) to another origin, \(elsewhere)"
+            completionHandler(nil)
+            task.cancel()
+            return
+        }
+        completionHandler(request)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        if response.expectedContentLength > Int64(maxBodyBytes) {
+            failure = "the response body is larger than 5 MiB"
+            completionHandler(.cancel)
+            return
+        }
+        self.response = response as? HTTPURLResponse
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard failure == nil else { return }
+        if body.count + data.count > maxBodyBytes {
+            failure = "the response body is larger than 5 MiB"
+            body = Data()
+            dataTask.cancel()
+            return
+        }
+        body.append(data)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if failure == nil, let error { failure = error.localizedDescription }
+        continuation?.resume(returning: (response, body, failure))
+        continuation = nil
+    }
+}
+
 func get(_ url: URL, key: String) async -> (String?, [String]) {
     var request = URLRequest(url: url, timeoutInterval: 30)
     request.setValue(key, forHTTPHeaderField: "X-Localaze-Key")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
-    do {
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let body = String(decoding: data, as: UTF8.self)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if status == 200 { return (body, []) }
-        return (nil, problemsOf(url, status, body))
-    } catch {
-        return (nil, ["Could not reach \(url.scheme ?? "")://\(url.host ?? "")\(url.port.map { ":\($0)" } ?? ""): \(error.localizedDescription)"])
+    let (response, data, failure) = await BoundedFetch(origin: requestOrigin(of: url)).run(request, timeout: 30)
+    if let failure {
+        return (nil, ["Could not reach \(url.scheme ?? "")://\(url.host ?? "")\(url.port.map { ":\($0)" } ?? ""): \(failure)"])
     }
+    let body = String(decoding: data, as: UTF8.self)
+    let status = response?.statusCode ?? 0
+    if status == 200 { return (body, []) }
+    return (nil, problemsOf(url, status, body))
 }
 
 /// The server's RFC 9457 problem, read for its detail and any gaps.
