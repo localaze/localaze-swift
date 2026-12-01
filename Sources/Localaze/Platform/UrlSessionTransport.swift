@@ -9,6 +9,9 @@ public struct LocalazeUrlSessionTransport: LocalazeTransport {
     /// 5 MiB. A catalog of several thousand keys is well under 1 MiB.
     static let maxBodyBytes = 5 * 1024 * 1024
 
+    /// Same-origin redirects followed before the request fails.
+    static let maxRedirects = 5
+
     private let configuration: URLSessionConfiguration
     private let timeout: TimeInterval
     private let maxBytes: Int
@@ -93,6 +96,7 @@ private final class BoundedRequest: NSObject, URLSessionDataDelegate, @unchecked
 
     // Touched only from the session's serial delegate queue.
     private var outcome = Outcome()
+    private var redirects = 0
     private var continuation: CheckedContinuation<Outcome, Never>?
 
     init(origin: String, maxBytes: Int) {
@@ -116,7 +120,8 @@ private final class BoundedRequest: NSObject, URLSessionDataDelegate, @unchecked
     }
 
     /// `URLSession` would follow a redirect to any host and resend every
-    /// header, the integration key included. Only the same origin is followed.
+    /// header, the integration key included. Only the same origin is followed,
+    /// and only five times.
     func urlSession(
         _ session: URLSession, task: URLSessionTask,
         willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
@@ -125,6 +130,13 @@ private final class BoundedRequest: NSObject, URLSessionDataDelegate, @unchecked
         guard let next = request.url, requestOrigin(of: next) == origin else {
             let elsewhere = request.url.map { requestOrigin(of: $0) } ?? "nowhere"
             outcome.failure = "refused a redirect from \(origin) to another origin, \(elsewhere)"
+            completionHandler(nil)
+            task.cancel()
+            return
+        }
+        redirects += 1
+        guard redirects <= LocalazeUrlSessionTransport.maxRedirects else {
+            outcome.failure = "stopped after \(LocalazeUrlSessionTransport.maxRedirects) redirects"
             completionHandler(nil)
             task.cancel()
             return

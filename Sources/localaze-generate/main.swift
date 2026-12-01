@@ -113,6 +113,7 @@ func readOffline(_ manifestPath: String, _ catalogsPath: String) -> Inputs {
 
 /// 5 MiB, the same cap as the runtime's transport.
 let maxBodyBytes = 5 * 1024 * 1024
+let maxRedirects = 5
 
 /// Scheme, host and effective port: what decides whether a redirect may be
 /// followed.
@@ -132,6 +133,7 @@ final class BoundedFetch: NSObject, URLSessionDataDelegate, @unchecked Sendable 
     private var response: HTTPURLResponse?
     private var body = Data()
     private var failure: String?
+    private var redirects = 0
     private var continuation: CheckedContinuation<(HTTPURLResponse?, Data, String?), Never>?
 
     init(origin: String) { self.origin = origin }
@@ -159,6 +161,13 @@ final class BoundedFetch: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         guard let next = request.url, requestOrigin(of: next) == origin else {
             let elsewhere = request.url.map(requestOrigin(of:)) ?? "nowhere"
             failure = "refused a redirect from \(origin) to another origin, \(elsewhere)"
+            completionHandler(nil)
+            task.cancel()
+            return
+        }
+        redirects += 1
+        guard redirects <= maxRedirects else {
+            failure = "stopped after \(maxRedirects) redirects"
             completionHandler(nil)
             task.cancel()
             return
