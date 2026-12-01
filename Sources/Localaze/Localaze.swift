@@ -83,7 +83,7 @@ public final class LocalazeRuntime: @unchecked Sendable {
     /// Optional — everything renders from the compiled-in copy without it — but
     /// an app that skips it gets no cached updates.
     public func load() async {
-        await store.load(storage)
+        await store.load(storage, cacheKey: localazeCacheKey(config, locale))
     }
 
     /// Fetches, checks and applies a newer catalog if the policy allows one.

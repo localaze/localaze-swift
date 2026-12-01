@@ -172,7 +172,7 @@ final class Updater {
     }
 
     private func persist(_ language: String, _ body: String) async -> Bool {
-        let written = await storage.writeCache(language, body)
+        let written = await storage.writeCache(localazeCacheKey(config, language), body)
         if !written {
             diagnostics.report(
                 "Could not cache the \(language) catalog; "

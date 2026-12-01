@@ -48,25 +48,41 @@ public struct LocalazeFileStorage: LocalazeStorage {
         return read(directory.appendingPathComponent("\(language).json"))
     }
 
-    public func readCache(_ language: String) async -> String? {
+    public func readCache(_ key: String) async -> String? {
         guard let directory = cacheDirectory else { return nil }
-        return read(directory.appendingPathComponent("\(language).json"))
+        return read(directory.appendingPathComponent("\(key).json"))
     }
 
-    public func writeCache(_ language: String, _ body: String) async -> Bool {
+    public func writeCache(_ key: String, _ body: String) async -> Bool {
         guard let directory = cacheDirectory else { return false }
         do {
             try FileManager.default.createDirectory(
                 at: directory, withIntermediateDirectories: true)
             try body.write(
-                to: directory.appendingPathComponent("\(language).json"),
+                to: directory.appendingPathComponent("\(key).json"),
                 atomically: true,
                 encoding: .utf8)
+            // The entry an older version wrote under the bare language is never
+            // read again; removing it costs one call.
+            if let language = Self.language(inNamespaced: key) {
+                try? FileManager.default.removeItem(
+                    at: directory.appendingPathComponent("\(language).json"))
+            }
             return true
         } catch {
             // Reported by the updater, which knows whether it mattered.
             return false
         }
+    }
+
+    /// The language in a key of the form `<16 lowercase hex>-<language>`.
+    static func language(inNamespaced key: String) -> String? {
+        let prefix = key.prefix(17)
+        guard prefix.count == 17, prefix.last == "-",
+              prefix.dropLast().unicodeScalars.allSatisfy({ ("0"..."9").contains($0) || ("a"..."f").contains($0) })
+        else { return nil }
+        let language = key.dropFirst(17)
+        return language.isEmpty ? nil : String(language)
     }
 
     /// Nil for anything unreadable, including a corrupt or truncated file.

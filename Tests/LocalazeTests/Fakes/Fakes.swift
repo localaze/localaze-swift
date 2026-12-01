@@ -54,9 +54,9 @@ final class FakeStorage: LocalazeStorage, @unchecked Sendable {
     }
 
     func readAsset(_ language: String) async -> String? { asset }
-    func readCache(_ language: String) async -> String? { cache }
+    func readCache(_ key: String) async -> String? { cache }
 
-    func writeCache(_ language: String, _ body: String) async -> Bool {
+    func writeCache(_ key: String, _ body: String) async -> Bool {
         guard writable else { return false }
         writes += 1
         cache = body

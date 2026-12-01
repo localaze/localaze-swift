@@ -113,4 +113,66 @@ final class HardeningTests: XCTestCase {
         XCTAssertEqual(status.outcome, .failed)
         XCTAssertEqual(runtime.render("auth.sign_out"), "Выход")
     }
+
+    // MARK: - L5: the cache is namespaced by base URL and key
+
+    func testTheCacheKeyIsAHashOfBaseUrlAndKeyThenTheLanguage() {
+        // printf 'https://localaze.com\nk' | shasum -a 256 — worked out outside
+        // the code, and the same value the Kotlin suite pins.
+        XCTAssertEqual(localazeCacheKey(LocalazeConfig(apiKey: "k"), "ru"), "53f04309d977db37-ru")
+        XCTAssertNotEqual(
+            localazeCacheKey(LocalazeConfig(apiKey: "k"), "ru"),
+            localazeCacheKey(LocalazeConfig(apiKey: "k", baseUrl: "https://staging.localaze.com"), "ru"))
+        XCTAssertNotEqual(
+            localazeCacheKey(LocalazeConfig(apiKey: "staging"), "ru"),
+            localazeCacheKey(LocalazeConfig(apiKey: "production"), "ru"))
+    }
+
+    func testACatalogCachedUnderOneKeyIsNotReadUnderAnother() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("localaze-cache-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = LocalazeFileStorage(assetDirectory: nil, cacheDirectory: directory)
+
+        let transport = FakeTransport([
+            "/version": ok(versionBody("1.0.1")),
+            "/translations": ok(catalogSaying("from-staging", "1.0.1")),
+        ])
+        let staging = runtimeFor("ru", config: LocalazeConfig(
+            apiKey: "staging-key", transport: transport, storage: storage),
+            compiledIn: catalogSaying("compiled", "1.0.0"))
+        let status = await staging.update()
+        XCTAssertEqual(status.outcome, .applied)
+
+        let production = runtimeFor("ru", config: LocalazeConfig(apiKey: "production-key", storage: storage),
+                                    compiledIn: catalogSaying("compiled", "1.0.0"))
+        await production.load()
+        XCTAssertEqual(production.render("auth.sign_out"), "compiled")
+
+        let stagingAgain = runtimeFor("ru", config: LocalazeConfig(apiKey: "staging-key", storage: storage),
+                                      compiledIn: catalogSaying("compiled", "1.0.0"))
+        await stagingAgain.load()
+        XCTAssertEqual(stagingAgain.render("auth.sign_out"), "from-staging")
+    }
+
+    func testAnEntryUnderTheBareLanguageIsIgnoredAndRemovedOnTheNextWrite() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("localaze-cache-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let legacy = directory.appendingPathComponent("ru.json")
+        try catalogSaying("from-an-older-sdk", "1.0.1").write(to: legacy, atomically: true, encoding: .utf8)
+        let storage = LocalazeFileStorage(assetDirectory: nil, cacheDirectory: directory)
+
+        let runtime = runtimeFor("ru", config: LocalazeConfig(apiKey: "k", storage: storage),
+                                 compiledIn: catalogSaying("compiled", "1.0.0"))
+        await runtime.load()
+        XCTAssertEqual(runtime.render("auth.sign_out"), "compiled")
+
+        let written = await storage.writeCache(localazeCacheKey(LocalazeConfig(apiKey: "k"), "ru"), "{}")
+        XCTAssertTrue(written)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: legacy.path))
+        XCTAssertNil(LocalazeFileStorage.language(inNamespaced: "ru"))
+        XCTAssertEqual(LocalazeFileStorage.language(inNamespaced: "53f04309d977db37-pt-BR"), "pt-BR")
+    }
 }

@@ -50,7 +50,7 @@ final class CatalogStore {
     /// Both are optional and neither failing is an error. The cached catalog is
     /// checked against the signature again here, because an app upgrade can
     /// leave yesterday's catalog next to code that now promises something else.
-    func load(_ storage: LocalazeStorage) async {
+    func load(_ storage: LocalazeStorage, cacheKey: String) async {
         if let asset = await storage.readAsset(language) {
             if let parsed = LocalazeCatalog.parse(asset) {
                 bundled = parsed
@@ -59,7 +59,7 @@ final class CatalogStore {
             }
         }
 
-        guard let raw = await storage.readCache(language) else { return }
+        guard let raw = await storage.readCache(cacheKey) else { return }
 
         guard let parsed = LocalazeCatalog.parse(raw) else {
             diagnostics.report("Ignoring an unreadable cached \(language) catalog")
