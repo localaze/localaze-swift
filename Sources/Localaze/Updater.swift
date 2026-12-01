@@ -137,10 +137,14 @@ final class Updater {
         }
 
         // The policy accepted a version, not whatever came back. A catalog of
-        // any other version — a major, a downgrade, or none — is refused.
+        // any other version — a major, a downgrade, or none — is refused. A
+        // catalog with no version field reads as 0.0.0; the message says which
+        // of the two it was.
         guard catalog.version == available else {
+            let arrived = LocalazeCatalog.stringField(body, "version").map { "is version \($0)" }
+                ?? "has no version"
             return (nil, failed(
-                "The \(language) catalog is version \(catalog.version), not the \(available) "
+                "The \(language) catalog \(arrived), not the \(available) "
                     + "the update policy accepted; not applied"))
         }
 
