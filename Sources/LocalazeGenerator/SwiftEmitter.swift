@@ -216,9 +216,16 @@ private func compiledIn(_ out: inout String, _ plan: GenerationPlan) {
     line(&out, "]")
 }
 
-/// `pt-BR` becomes `_pluralPtBr`.
-private func resolverName(_ language: String) -> String {
-    let segments = language.split(whereSeparator: { $0 == "-" || $0 == "_" })
+/// `pt-BR` becomes `_pluralPtBr`. Only ASCII letters and digits survive, so a
+/// language can never put anything else into an identifier.
+func resolverName(_ language: String) -> String {
+    let segments = language.split(whereSeparator: { $0 == "-" || $0 == "_" }).map { raw -> String in
+        var kept = ""
+        kept.unicodeScalars.append(contentsOf: raw.unicodeScalars.filter {
+            ("a"..."z").contains($0) || ("A"..."Z").contains($0) || ("0"..."9").contains($0)
+        })
+        return kept
+    }
     return "_plural" + segments.map { $0.prefix(1).uppercased() + $0.dropFirst().lowercased() }.joined()
 }
 

@@ -164,7 +164,9 @@ func fetch(key: String, version: String?, baseUrl: String, allowGaps: Bool) asyn
     // not pin: a release published between the two requests would otherwise
     // pair one version's manifest with another's catalogs.
     var inputs = Inputs(manifest: manifest)
-    for language in languages {
+    // A language that is not a tag is never put into a URL. The plan reports
+    // it, beside every other problem.
+    for language in languages where isLanguageTag(language) {
         let encoded = language.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? language
         guard let url = endpoint(base, "/api/v1/read/translations/\(encoded)",
                                  [("format", "resolved"), ("version", pinned)]) else { continue }
@@ -227,11 +229,22 @@ func run(_ arguments: [String]) async -> Int32 {
 
     let out = value("out") ?? "Localaze.g.swift"
     let assets = value("assets") ?? "localaze"
+    // Every path is checked before anything is written, so a refused one
+    // leaves the previous output untouched.
+    var files: [(String, String)] = []
+    var outside: [String] = []
+    for language in planned.languages {
+        if let path = catalogPath(assets: assets, language: language) {
+            files.append((path, planned.catalogs[language]!))
+        } else {
+            outside.append("The \"\(language)\" catalog would be written outside \(assets).")
+        }
+    }
+    guard outside.isEmpty else { return fail(outside) }
+
     do {
         try write(emitSwift(planned), to: out)
-        for language in planned.languages {
-            try write(planned.catalogs[language]!, to: (assets as NSString).appendingPathComponent("\(language).json"))
-        }
+        for (path, content) in files { try write(content, to: path) }
     } catch {
         return fail(["Could not write: \(error.localizedDescription)"])
     }

@@ -218,4 +218,49 @@ final class GeneratorTests: XCTestCase {
                        "n.truncatingRemainder(dividingBy: 10) == 1 && n.truncatingRemainder(dividingBy: 100) != 11")
         XCTAssertEqual(swiftCondition("(i % 10) == 1"), "(i % 10) == 1")
     }
+
+    // MARK: - Security: what a hostile or intercepted server could send
+
+    func testALanguageThatIsAPathFails() {
+        var manifest = json(fixture("manifest.json"))
+        manifest["languages"] = ["az", "ru", "../../Package"]
+        var given = catalogs()
+        given["../../Package"] = fixture("catalogs/ru.json")
+        let result = planFixture(manifest: manifest, catalogs: given)
+        XCTAssertNil(result.plan)
+        XCTAssertEqual(result.problems.count, 1, "\(result.problems)")
+        XCTAssertTrue(result.problems[0].hasPrefix("Language \"../../Package\" is not a language tag"), result.problems[0])
+    }
+
+    func testLanguagesFollowThePlatformPattern() {
+        for good in ["az", "ru", "pt-BR", "zh-Hant-TW", "sr-Latn"] {
+            XCTAssertTrue(isLanguageTag(good), good)
+        }
+        for bad in ["", "a", "AZ", "eng", "az_AZ", "az-", "az-x", "../az", "az/..", "az.json",
+                    "az\n", "az-\u{202E}ru", "az-ä1", "az-123456789"] {
+            XCTAssertFalse(isLanguageTag(bad), bad)
+        }
+    }
+
+    func testASourceLanguageOutsideTheLanguagesFails() {
+        var manifest = json(fixture("manifest.json"))
+        manifest["sourceLanguage"] = "en"
+        let result = planFixture(manifest: manifest)
+        XCTAssertNil(result.plan)
+        XCTAssertEqual(result.problems, ["The source language \"en\" is not one of the manifest's languages."])
+    }
+
+    func testACatalogPathOutsideTheAssetsIsRefused() {
+        XCTAssertEqual(catalogPath(assets: "/tmp/app/localaze", language: "az"), "/tmp/app/localaze/az.json")
+        XCTAssertEqual(catalogPath(assets: "/tmp/app/./localaze/", language: "ru"), "/tmp/app/localaze/ru.json")
+        XCTAssertNil(catalogPath(assets: "/tmp/app/localaze", language: "../escaped"))
+        XCTAssertNil(catalogPath(assets: "/tmp/app/localaze", language: "nested/az"))
+        XCTAssertNil(catalogPath(assets: "/tmp/app/localaze", language: "../../../etc/passwd"))
+    }
+
+    func testResolverNamesKeepOnlyLettersAndDigits() {
+        XCTAssertEqual(resolverName("pt-BR"), "_pluralPtBr")
+        XCTAssertEqual(resolverName("sr-Latn-RS"), "_pluralSrLatnRs")
+        XCTAssertEqual(resolverName("a$b-c\"d"), "_pluralAbCd")
+    }
 }

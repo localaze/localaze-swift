@@ -122,6 +122,38 @@ private func tokens(in condition: String) -> Set<String> {
 
 private let ruleCharacters = CharacterSet(charactersIn: "niv0123456789 \t\n()%=!<>&|")
 
+private func isAsciiAlphanumeric(_ scalar: Unicode.Scalar) -> Bool {
+    ("a"..."z").contains(scalar) || ("A"..."Z").contains(scalar) || ("0"..."9").contains(scalar)
+}
+
+/// The platform's own pattern for a language tag, from the backend's
+/// `LanguageRequest`: `^[a-z]{2}(-[A-Za-z0-9]{2,8})*$`.
+///
+/// A language becomes a file name under `--assets` and part of an identifier,
+/// so a code from a hostile or intercepted server such as `../../Package`
+/// must fail here rather than become a path. Spelled out rather than given to
+/// `NSRegularExpression`, whose `$` also matches before a trailing newline.
+public func isLanguageTag(_ value: String) -> Bool {
+    let parts = value.split(separator: "-", omittingEmptySubsequences: false)
+    guard let first = parts.first, first.unicodeScalars.count == 2,
+          first.unicodeScalars.allSatisfy({ ("a"..."z").contains($0) })
+    else { return false }
+    return parts.dropFirst().allSatisfy { part in
+        (2...8).contains(part.unicodeScalars.count) && part.unicodeScalars.allSatisfy(isAsciiAlphanumeric)
+    }
+}
+
+/// Where `language`'s catalog goes: directly inside `assets`, or nil when the
+/// path would land anywhere else once `.` and `..` are resolved. The plan has
+/// already refused any language that is not a plain tag; this is the second
+/// lock on the same door. Lexical only, so it touches no file.
+public func catalogPath(assets: String, language: String) -> String? {
+    let directory = URL(fileURLWithPath: assets).standardizedFileURL
+    let file = directory.appendingPathComponent("\(language).json").standardizedFileURL
+    guard file.deletingLastPathComponent().path == directory.path else { return nil }
+    return file.path
+}
+
 /// Plans generation from a manifest and one catalog per language, each the raw
 /// text the server returned or the file a build saved.
 public func plan(manifest: String, catalogs: [String: String], allowGaps: Bool = false) -> PlanResult {
@@ -137,6 +169,19 @@ public func plan(manifest: String, catalogs: [String: String], allowGaps: Bool =
     let languages = strings(parsed["languages"], "languages", &problems)
     let keys = manifestKeys(parsed["keys"], &problems)
     let rules = pluralRules(parsed["pluralRules"], &problems)
+    guard problems.isEmpty else {
+        return PlanResult(plan: nil, problems: problems, warnings: warnings)
+    }
+
+    for language in languages where !isLanguageTag(language) {
+        problems.append("Language \"\(language)\" is not a language tag such as az or pt-BR. "
+            + "It would be written as a file name, so nothing is generated.")
+    }
+    // Generated code falls back to the source language's compiled-in catalog,
+    // so a source missing from the languages is a crash at runtime.
+    if !languages.contains(sourceLanguage) {
+        problems.append("The source language \"\(sourceLanguage)\" is not one of the manifest's languages.")
+    }
     guard problems.isEmpty else {
         return PlanResult(plan: nil, problems: problems, warnings: warnings)
     }
