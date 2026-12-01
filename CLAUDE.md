@@ -54,10 +54,12 @@ localaze-swift/
 │       ├── Transport.swift              the protocol
 │       ├── Storage.swift                the protocol
 │       ├── LocalazeNumber.swift         what a NUMBER parameter accepts
+│       ├── BaseUrl.swift                https only, except a local stub; the generator has its own copy
 │       └── Platform/                    default implementations, the only place URLSession appears in the runtime
 └── Tests/
     ├── LocalazeTests/
     │   ├── Conformance/                 one file per group in contract/conformance.json
+    │   ├── Hardening/                   the security scan's cases, and the transport against a URLProtocol stub
     │   └── Fakes/                       FakeTransport, FakeStorage
     ├── LocalazeGeneratorTests/          the generator group, and the command as a process
     └── LocalazeGoldenTests/             Localaze.g.swift, the golden, compiled and rendered
