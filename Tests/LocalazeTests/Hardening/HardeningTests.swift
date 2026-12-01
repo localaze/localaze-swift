@@ -175,4 +175,44 @@ final class HardeningTests: XCTestCase {
         XCTAssertNil(LocalazeFileStorage.language(inNamespaced: "ru"))
         XCTAssertEqual(LocalazeFileStorage.language(inNamespaced: "53f04309d977db37-pt-BR"), "pt-BR")
     }
+
+    // MARK: - L6: a newer bundled catalog beats an older cache
+
+    func testACacheOlderThanTheBundleIsDropped() async {
+        let reported = Reported()
+        let storage = FakeStorage(
+            asset: catalogSaying("from-bundled", "1.2.0"), cache: catalogSaying("from-old-cache", "1.1.3"))
+        let runtime = runtimeFor("ru", config: LocalazeConfig(
+            apiKey: "k", onDiagnostic: reported.callback, storage: storage),
+            compiledIn: catalogSaying("compiled", "1.2.0"))
+
+        await runtime.load()
+
+        XCTAssertEqual(runtime.render("auth.sign_out"), "from-bundled")
+        XCTAssertEqual(runtime.version, "1.2.0")
+        XCTAssertTrue(reported.mentions("older than the bundled 1.2.0"), "\(reported.messages)")
+    }
+
+    func testACacheOlderThanTheCompiledInCopyIsDroppedWhenNoBundleIsFound() async {
+        let storage = FakeStorage(cache: catalogSaying("from-old-cache", "1.1.3"))
+        let runtime = runtimeFor("ru", config: LocalazeConfig(apiKey: "k", storage: storage),
+                                 compiledIn: catalogSaying("compiled", "1.2.0"))
+
+        await runtime.load()
+
+        XCTAssertEqual(runtime.render("auth.sign_out"), "compiled")
+    }
+
+    func testACacheAtOrAboveTheBundleIsKept() async {
+        for version in ["1.2.0", "1.2.1", "1.10.0"] {
+            let storage = FakeStorage(
+                asset: catalogSaying("from-bundled", "1.2.0"), cache: catalogSaying("from-cache", version))
+            let runtime = runtimeFor("ru", config: LocalazeConfig(apiKey: "k", storage: storage),
+                                     compiledIn: catalogSaying("compiled", "1.2.0"))
+
+            await runtime.load()
+
+            XCTAssertEqual(runtime.render("auth.sign_out"), "from-cache", version)
+        }
+    }
 }

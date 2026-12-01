@@ -73,6 +73,20 @@ final class CatalogStore {
                     + problems.joined(separator: ", "))
             return
         }
+
+        // An app upgrade ships a newer bundled catalog beside the cache an
+        // older build wrote. The cache outranks the bundle, so without this the
+        // upgrade's text would lose to last month's. The compiled-in copy
+        // stands in for a bundle that is missing: it is the same release.
+        let floor = bundled ?? compiledIn
+        if let cachedVersion = LocalazeVersion.parse(parsed.version),
+           let floorVersion = LocalazeVersion.parse(floor.version),
+           cachedVersion < floorVersion {
+            diagnostics.report(
+                "Dropping the cached \(language) catalog \(parsed.version): "
+                    + "older than the bundled \(floor.version)")
+            return
+        }
         cached = parsed
     }
 
