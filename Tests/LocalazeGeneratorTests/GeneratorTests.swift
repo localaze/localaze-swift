@@ -263,4 +263,26 @@ final class GeneratorTests: XCTestCase {
         XCTAssertEqual(resolverName("sr-Latn-RS"), "_pluralSrLatnRs")
         XCTAssertEqual(resolverName("a$b-c\"d"), "_pluralAbCd")
     }
+
+    func testInvisibleCharactersAreEscapedInLiteralsAndDroppedFromComments() throws {
+        let hidden = "x\u{202E}y\u{2066}z\u{200B}w\u{200F}"
+        XCTAssertEqual(literal(hidden), "\"x\\u{202e}y\\u{2066}z\\u{200b}w\\u{200f}\"")
+        XCTAssertEqual(comment(hidden), "xyzw")
+        for value in Array(0x202A...0x202E) + Array(0x2066...0x2069) + Array(0x200B...0x200F) {
+            XCTAssertTrue(isInvisible(Unicode.Scalar(UInt32(value))!), String(value, radix: 16))
+        }
+        XCTAssertFalse(isInvisible("\u{200A}"))
+        XCTAssertFalse(isInvisible("\u{2070}"))
+
+        let message: [String: Any] = [
+            "selectors": [String](), "params": [Any](), "variants": ["*": [["text": hidden]]],
+        ]
+        let result = planFixture(
+            manifest: withKey(["key": "bidi.trap", "params": [Any](), "selects": false]),
+            catalogs: ["az": catalog("az", adding: "bidi.trap", message),
+                       "ru": catalog("ru", adding: "bidi.trap", message)])
+        let source = emitSwift(try XCTUnwrap(result.plan))
+        XCTAssertFalse(source.unicodeScalars.contains(where: isInvisible), "no invisible character reaches the source")
+        XCTAssertTrue(source.contains("    /// `xyzw`"), source)
+    }
 }

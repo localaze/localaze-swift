@@ -240,7 +240,7 @@ func literal(_ value: String) -> String {
         case "\r": out += "\\r"
         case "\t": out += "\\t"
         default:
-            if scalar.value < 0x20 || scalar.value == 0x7F {
+            if scalar.value < 0x20 || scalar.value == 0x7F || isInvisible(scalar) {
                 out += "\\u{\(String(scalar.value, radix: 16))}"
             } else {
                 out.unicodeScalars.append(scalar)
@@ -250,11 +250,22 @@ func literal(_ value: String) -> String {
     return out + "\""
 }
 
-/// Text safe inside a `//` or `///` comment: one line, nothing else.
-private func comment(_ value: String) -> String {
+/// Bidirectional controls and invisible characters: U+202A–U+202E,
+/// U+2066–U+2069 and U+200B–U+200F. In a literal they become escapes; in a
+/// comment they are dropped. Left in place they make the source read
+/// differently from how it compiles (Trojan Source), and a reviewer of the
+/// generated diff sees nothing.
+func isInvisible(_ scalar: Unicode.Scalar) -> Bool {
+    (0x202A...0x202E).contains(scalar.value)
+        || (0x2066...0x2069).contains(scalar.value)
+        || (0x200B...0x200F).contains(scalar.value)
+}
+
+/// Text safe inside a `//` or `///` comment: one line, nothing invisible.
+func comment(_ value: String) -> String {
     var out = ""
     var pendingSpace = false
-    for scalar in value.unicodeScalars {
+    for scalar in value.unicodeScalars where !isInvisible(scalar) {
         if scalar == "\r" || scalar == "\n" || scalar.value == 0x2028 || scalar.value == 0x2029 {
             pendingSpace = true
             continue
