@@ -56,3 +56,24 @@ public struct LocalazeConfig: Sendable {
         self.storage = storage
     }
 }
+
+/// Everything but the key, which is masked. A config ends up in logs and crash
+/// reports through `print` and string interpolation nobody thinks twice about,
+/// and Swift's default description of a struct prints every field.
+extension LocalazeConfig: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String {
+        "LocalazeConfig(apiKey: ***, baseUrl: \(baseUrl), policy: \(policy), timeout: \(timeout), "
+            + "applyImmediately: \(applyImmediately), transport: \(transport.map { "\(type(of: $0))" } ?? "nil"), "
+            + "storage: \(storage.map { "\(type(of: $0))" } ?? "nil"))"
+    }
+
+    public var debugDescription: String { description }
+
+    /// `dump` and the debugger read a mirror, not `description`.
+    public var customMirror: Mirror {
+        Mirror(self, children: [
+            "apiKey": "***", "baseUrl": baseUrl, "policy": policy, "timeout": timeout,
+            "applyImmediately": applyImmediately,
+        ])
+    }
+}
