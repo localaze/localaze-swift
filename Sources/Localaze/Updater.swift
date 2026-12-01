@@ -111,8 +111,10 @@ final class Updater {
                 .refusedByPolicy, detail: detail, version: available))
         }
 
-        var path = "/api/v1/read/translations/\(language)?format=resolved"
-        if let pinnedVersion { path += "&version=\(pinnedVersion)" }
+        // Pinned to the version the policy just accepted, pin or no pin. The
+        // live catalog could otherwise move between the two requests, and a
+        // policy decision about one version would apply another.
+        let path = "/api/v1/read/translations/\(language)?format=resolved&version=\(available)"
 
         guard let response = await get(path, etag: etags[language]) else {
             return (nil, failed("The \(language) catalog could not be fetched"))
@@ -130,10 +132,16 @@ final class Updater {
             return (nil, failed("\(path) returned \(response.status)"))
         }
 
-        guard let catalog = LocalazeCatalog.parse(body, fallbackVersion: available),
-              !catalog.isEmpty
-        else {
+        guard let catalog = LocalazeCatalog.parse(body), !catalog.isEmpty else {
             return (nil, failed("The \(language) catalog had no readable messages"))
+        }
+
+        // The policy accepted a version, not whatever came back. A catalog of
+        // any other version — a major, a downgrade, or none — is refused.
+        guard catalog.version == available else {
+            return (nil, failed(
+                "The \(language) catalog is version \(catalog.version), not the \(available) "
+                    + "the update policy accepted; not applied"))
         }
 
         // Belt and braces. LZ-62 guarantees a minor or patch release is

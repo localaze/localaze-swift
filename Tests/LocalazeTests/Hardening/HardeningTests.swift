@@ -60,4 +60,57 @@ final class HardeningTests: XCTestCase {
         let status = await runtime.update()
         XCTAssertEqual(status.outcome, .applied)
     }
+
+    // MARK: - L4: the catalog applied is the version the policy accepted
+
+    func testTheCatalogIsFetchedPinnedToTheAcceptedVersion() async {
+        let transport = FakeTransport([
+            "/version": ok(versionBody("1.0.1")),
+            "/translations": ok(fixture("updates/patch-1.0.1-ru.json")),
+        ])
+        let runtime = runtimeFor("ru", config: LocalazeConfig(
+            apiKey: "k", applyImmediately: true, transport: transport))
+
+        let status = await runtime.update()
+
+        XCTAssertEqual(status.outcome, .applied)
+        let catalogUrl = transport.urls.first { $0.contains("/translations/") } ?? ""
+        XCTAssertTrue(catalogUrl.hasSuffix("/api/v1/read/translations/ru?format=resolved&version=1.0.1"), catalogUrl)
+    }
+
+    func testACatalogOfAnotherVersionIsRefused() async {
+        // /version offers a patch the policy accepts; the catalog that comes
+        // back is a major, which no policy accepts.
+        let storage = FakeStorage()
+        let transport = FakeTransport([
+            "/version": ok(versionBody("1.0.1")),
+            "/translations": ok(catalogSaying("swapped", "2.0.0")),
+        ])
+        let runtime = runtimeFor("ru", config: LocalazeConfig(
+            apiKey: "k", applyImmediately: true, transport: transport, storage: storage))
+
+        let status = await runtime.update()
+
+        XCTAssertEqual(status.outcome, .failed)
+        XCTAssertTrue(status.detail?.contains("version 2.0.0, not the 1.0.1") ?? false, status.detail ?? "")
+        XCTAssertEqual(runtime.render("auth.sign_out"), "Выход")
+        XCTAssertEqual(runtime.version, "1.0.0")
+        XCTAssertEqual(storage.writes, 0, "a refused catalog leaves no trace")
+    }
+
+    func testACatalogWithNoVersionIsRefused() async {
+        let unversioned = catalogSaying("unversioned", "1.0.1")
+            .replacingOccurrences(of: "\"version\":\"1.0.1\",", with: "")
+        let transport = FakeTransport([
+            "/version": ok(versionBody("1.0.1")),
+            "/translations": ok(unversioned),
+        ])
+        let runtime = runtimeFor("ru", config: LocalazeConfig(
+            apiKey: "k", applyImmediately: true, transport: transport))
+
+        let status = await runtime.update()
+
+        XCTAssertEqual(status.outcome, .failed)
+        XCTAssertEqual(runtime.render("auth.sign_out"), "Выход")
+    }
 }
