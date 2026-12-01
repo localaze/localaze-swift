@@ -143,6 +143,16 @@ public func isLanguageTag(_ value: String) -> Bool {
     }
 }
 
+/// The integration key: `--key` when given, otherwise `LOCALAZE_KEY`. The
+/// environment is the better home, since an argument shows in `ps` and in
+/// shell history, but an explicit option still wins so a one-off run can
+/// override it.
+public func resolveKey(option: String?, environment: String?) -> String? {
+    if let option, !option.isEmpty { return option }
+    if let environment, !environment.isEmpty { return environment }
+    return nil
+}
+
 /// Where `language`'s catalog goes: directly inside `assets`, or nil when the
 /// path would land anywhere else once `.` and `..` are resolved. The plan has
 /// already refused any language that is not a plain tag; this is the second

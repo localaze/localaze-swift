@@ -285,4 +285,12 @@ final class GeneratorTests: XCTestCase {
         XCTAssertFalse(source.unicodeScalars.contains(where: isInvisible), "no invisible character reaches the source")
         XCTAssertTrue(source.contains("    /// `xyzw`"), source)
     }
+
+    func testTheKeyOptionWinsOverTheEnvironment() {
+        XCTAssertEqual(resolveKey(option: "option", environment: "environment"), "option")
+        XCTAssertEqual(resolveKey(option: nil, environment: "environment"), "environment")
+        XCTAssertEqual(resolveKey(option: "", environment: "environment"), "environment")
+        XCTAssertNil(resolveKey(option: nil, environment: ""))
+        XCTAssertNil(resolveKey(option: nil, environment: nil))
+    }
 }

@@ -15,11 +15,14 @@ let usage = """
 Generates typed Localaze translations for one published release.
 
 Usage:
-  swift run localaze-generate --key <integration key> --version <x.y.z> --out <file> --assets <dir>
+  LOCALAZE_KEY=<integration key> swift run localaze-generate --version <x.y.z> --out <file> --assets <dir>
   swift run localaze-generate --manifest <file> --catalogs <dir> --out <file> --assets <dir>
 
 Options:
   --key          Integration key. Carries the project and the environment.
+                 Prefer the LOCALAZE_KEY environment variable: an argument
+                 shows in the process list and the shell history. --key wins
+                 when both are set.
   --version      Release to generate from. A build should pin it.
                  Omitted means the environment's live release.
   --base-url     Default https://localaze.com
@@ -208,15 +211,16 @@ func run(_ arguments: [String]) async -> Int32 {
         printError("error: --manifest and --catalogs go together.")
         return 64
     }
-    if !offline && (value("key") ?? "").isEmpty {
-        printError("error: --key is required, or --manifest with --catalogs.")
+    let key = resolveKey(option: value("key"), environment: ProcessInfo.processInfo.environment["LOCALAZE_KEY"])
+    if !offline && key == nil {
+        printError("error: LOCALAZE_KEY or --key is required, or --manifest with --catalogs.")
         return 64
     }
 
     let allowGaps = options["allow-gaps"] != nil
     let inputs = offline
         ? readOffline(value("manifest")!, value("catalogs")!)
-        : await fetch(key: value("key")!, version: value("version"),
+        : await fetch(key: key!, version: value("version"),
                       baseUrl: value("base-url") ?? "https://localaze.com",
                       allowGaps: allowGaps)
     guard inputs.problems.isEmpty, let manifest = inputs.manifest else {

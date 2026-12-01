@@ -15,10 +15,15 @@ private var productsDirectory: URL {
     #endif
 }
 
-private func generate(_ arguments: [String]) throws -> (status: Int32, stdout: String, stderr: String) {
+private func generate(
+    _ arguments: [String], environment: [String: String] = [:]
+) throws -> (status: Int32, stdout: String, stderr: String) {
     let process = Process()
     process.executableURL = productsDirectory.appendingPathComponent("localaze-generate")
     process.arguments = arguments
+    var inherited = ProcessInfo.processInfo.environment
+    inherited["LOCALAZE_KEY"] = nil
+    process.environment = inherited.merging(environment) { $1 }
     let out = Pipe()
     let err = Pipe()
     process.standardOutput = out
@@ -96,5 +101,25 @@ final class CommandTests: XCTestCase {
         ])
         XCTAssertEqual(result.status, 1)
         XCTAssertTrue(result.stderr.contains("Could not reach http://127.0.0.1:9"), result.stderr)
+    }
+
+    private var outputs: [String] {
+        ["--out", directory.appendingPathComponent("Localaze.g.swift").path,
+         "--assets", directory.appendingPathComponent("Localaze").path]
+    }
+
+    func testTheKeyComesFromLocalazeKey() throws {
+        // Unreachable on purpose: getting as far as the network proves the key
+        // was accepted from the environment.
+        let result = try generate(["--base-url", "http://127.0.0.1:9"] + outputs,
+                                  environment: ["LOCALAZE_KEY": "k"])
+        XCTAssertEqual(result.status, 1)
+        XCTAssertTrue(result.stderr.contains("Could not reach http://127.0.0.1:9"), result.stderr)
+    }
+
+    func testWithNeitherKeyItIsAUsageError() throws {
+        let result = try generate(outputs)
+        XCTAssertEqual(result.status, 64)
+        XCTAssertTrue(result.stderr.contains("LOCALAZE_KEY or --key is required"), result.stderr)
     }
 }

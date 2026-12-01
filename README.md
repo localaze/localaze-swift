@@ -82,12 +82,12 @@ and add the `Localaze` product to your app target.
 With an integration key from the project's settings in Localaze:
 
 ```sh
-swift run --package-path path/to/localaze-swift localaze-generate \
-    --key "$LOCALAZE_KEY" --version 1.4.0 \
+LOCALAZE_KEY=… swift run --package-path path/to/localaze-swift localaze-generate \
+    --version 1.4.0 \
     --out MyApp/Localaze.g.swift --assets MyApp/localaze
 ```
 
-From a Swift package that depends on this one, `swift run localaze-generate …` is enough. Keep the key in an environment variable or your CI's secrets, never in the repository. The command writes:
+From a Swift package that depends on this one, `swift run localaze-generate …` is enough. The command reads the key from `LOCALAZE_KEY`; `--key` also works and wins when both are set, but an argument shows in the process list and the shell history. Keep the key in your CI's secrets, never in the repository. The command writes:
 
 | Output | Default | Check it in? |
 |---|---|---|
