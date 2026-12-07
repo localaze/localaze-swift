@@ -37,6 +37,18 @@ enum ReadmeSnippets {
         return lines
     }
 
+    static func chooseLocale(stored: String, key: String) -> Localaze {
+        // #region locale
+        let locale = matchLocale(
+            [stored] + Locale.preferredLanguages,   // "AZE" from your database, then the device's languages
+            supported: Localaze.supportedLocales,
+            fallback: Localaze.sourceLocale,
+            aliases: ["AZE": "az", "RUS": "ru"])
+        let t = Localaze.forLocale(locale, config: LocalazeConfig(apiKey: key))
+        // #endregion locale
+        return t
+    }
+
     static func update(_ t: Localaze) async -> LocalazeFetchStatus {
         // #region update
         await t.runtime.load()                      // the cached catalog, if any

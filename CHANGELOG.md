@@ -2,6 +2,12 @@
 
 Versions follow `contract/RELEASING.md`: the Dart, Swift and Kotlin packages release together, at the same version.
 
+## Unreleased
+
+- `matchLocale` follows the contract's rule for choosing a locale (section 13): each preferred tag, in order, is matched exactly, then by its language alone (`ru-RU` takes `ru`), then by another region of that language (`pt` takes `pt-BR`), ignoring case and surrounding whitespace and reading `_` as `-`. The result is spelled as the release spells it, the fallback when nothing matches, and no input traps. Until now an app passed `forLocale` a language of its own choosing.
+- Aliases map an app's own codes to languages, such as `["AZE": "az"]` for a value stored in a database: `matchLocale(tags, supported:fallback:aliases:)`, or `makeLocaleMatcher(supported:fallback:aliases:onDiagnostic:)` to check them once and match many times. An alias whose language the release does not carry is ignored and reported through `onDiagnostic`, once.
+- The conformance suite counts the contract's cases that bind this runtime, so a case added to the contract fails the suite until it is implemented here.
+
 ## 0.3.0 — 2026-12-01
 
 Security fixes from the scan of 2026-12-01. Nothing changes for an app that uses `https://localaze.com` and a key, except that each update request now names the version it fetches.

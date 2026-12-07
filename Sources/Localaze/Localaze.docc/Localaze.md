@@ -33,6 +33,11 @@ The [README](https://github.com/localaze/localaze-swift#readme) covers installin
 - ``LocalazeFetchStatus``
 - ``LocalazeFetchOutcome``
 
+### Choosing a locale
+
+- ``matchLocale(_:supported:fallback:aliases:onDiagnostic:)``
+- ``makeLocaleMatcher(supported:fallback:aliases:onDiagnostic:)``
+
 ### Supplying a transport and storage
 
 - ``LocalazeTransport``
