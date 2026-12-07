@@ -150,6 +150,22 @@ struct InboxTitle: View {
 }
 ```
 
+### Choosing a locale
+
+`forLocale` takes the language to show. To choose it from what a person prefers, such as the device's languages or a value your app stored, `matchLocale` returns the first of them the release carries: exactly, then by language alone (`ru-RU` takes `ru`), then another region of the same language (`pt` takes `pt-BR`), ignoring case and surrounding whitespace and reading `_` as `-`. When nothing matches, it returns the fallback. When your own data spells languages its own way, such as `AZE` in a database, give it aliases:
+
+<!-- snippet: examples/swiftui-app/Sources/LocalazeDemo/ReadmeSnippets.swift#locale -->
+```swift
+let locale = matchLocale(
+    [stored] + Locale.preferredLanguages,   // "AZE" from your database, then the device's languages
+    supported: Localaze.supportedLocales,
+    fallback: Localaze.sourceLocale,
+    aliases: ["AZE": "az", "RUS": "ru"])
+let t = Localaze.forLocale(locale, config: LocalazeConfig(apiKey: key))
+```
+
+To match often, make a matcher once with `makeLocaleMatcher(supported:fallback:aliases:onDiagnostic:)` and call it with each list. It checks the aliases when it is made and reports each one whose language the release does not carry through `onDiagnostic`, once rather than on every match. Every Localaze SDK chooses by the same rule, so one person gets the same language on every platform.
+
 ## Updates over the air
 
 Fetching is explicit, so it never blocks a screen. Call it on launch, on returning to the foreground, or on a timer:

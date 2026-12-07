@@ -15,6 +15,12 @@ final class ReadmeSnippetTests: XCTestCase {
         ])
     }
 
+    func testAStoredValueChoosesTheLocaleThroughItsAlias() {
+        XCTAssertEqual(ReadmeSnippets.chooseLocale(stored: "AZE", key: "k").runtime.locale, "az")
+        XCTAssertEqual(ReadmeSnippets.chooseLocale(stored: "rus", key: "k").runtime.locale, "ru")
+        XCTAssertEqual(ReadmeSnippets.chooseLocale(stored: "ru_RU", key: "k").runtime.locale, "ru")
+    }
+
     func testEveryOptionIsTheDefault() {
         let config = ReadmeSnippets.everyOption("k")
         XCTAssertEqual(config.baseUrl, LocalazeConfig(apiKey: "k").baseUrl)
